@@ -3,6 +3,27 @@
 All notable changes to niceColorbar are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 1.3.0 — 2026-11-28
+
+### Added
+- `Footer` text (with `FooterFontName`/`FooterFontSize`/`FooterFontWeight`,
+  `FooterVisible` and `FooterMarkers`): free text lines placed directly below
+  the Logo, or below the colorbar when there is no visible Logo. Each line is
+  its own text object, so lines start at exactly the same x; `FooterMarkers`
+  adds an optional per-line marker (e.g. a colored glyph) centered in a shared
+  column, so differently shaped/sized markers line up; `FooterMarkersFontSize`
+  sizes those markers independently of the Footer text (`[]` follows
+  `FooterFontSize`). Tex interpreter, so inline
+  `\color[rgb]{...}` tags work as in `Logo`; theme-following base color; kept
+  in place through resizes, theme and `Side` changes; not drawn on 3-D axes.
+  Session commands `hide.footer`/`show.footer`; `hide.all`/`show.all` include
+  it.
+- Fractional font sizes (e.g. `14.5`) are accepted for the tick labels, title,
+  logo and footer.
+
+### Documentation
+- README, `examples.m` and `doc/GettingStarted.m` cover the Footer.
+
 ## 1.2.3 — 2026-09-25
 
 ### Fixed

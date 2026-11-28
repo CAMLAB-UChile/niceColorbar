@@ -454,6 +454,16 @@ function examples
   % (TickLabelsFormat is ignored while
   % TickLabelsAutoScale is true)
 
+  % Footer: free text lines placed below the logo (or below the colorbar when
+  % there is no logo). FooterMarkers adds an optional per-line marker (here a
+  % colored triangle and square) that lines up in a shared column; tex
+  % \color tags work as in Logo. Fractional font sizes are allowed.
+  nc10.Footer = {'max +6.15e-02','min +0.00e+00'};        % two footer lines
+  nc10.FooterMarkers = {['\color{magenta}',char(9650)],...% one marker per line
+                        ['\color{magenta}',char(9632)]};
+  nc10.FooterFontSize = 10.5;                             % footer font size
+  nc10.FooterMarkersFontSize = 12;                        % marker size, independent of text
+
   % save figure: called with no folder argument (as here), all
   % four methods write into a "SavedFigures" folder inside the
   % niceColorbar toolbox folder - NICE is the script-mode behavior. Calling

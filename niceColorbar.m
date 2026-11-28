@@ -54,20 +54,43 @@ classdef niceColorbar < handle
     LogoFontName = "Times New Roman" %'Segoe UI Semibold';
     LogoFontSize = 16
     LogoFontWeight = "normal"
+    Footer = {} % text lines (string array, char vector, or cell array of char vectors) shown
+                % below the Logo - or, while there is no Logo or LogoVisible is 'off', below
+                % the colorbar itself. Each line is its own text object, all starting at the
+                % same x (so lines align exactly whatever their text), stacked top-down. The
+                % block is left-aligned under the Logo for a 'right' colorbar, right-aligned
+                % for 'left'; for 'top'/'bottom' it sits below the Logo at the bar's left
+                % end. Rendered with the tex interpreter, so inline '\color[rgb]{r,g,b}' tags
+                % work exactly as in Logo; the base color follows the theme. Not drawn on a
+                % 3-D axes. Example: nc.Footer = {'max +6.15e-02','min +0.00e+00'};
+    FooterMarkers = {} % optional per-line marker text (same length convention as Footer; '' or a
+                       % missing entry = no marker for that line), drawn in a column to the left
+                       % of the Footer text, each marker centered in that column so markers of
+                       % different glyph widths (e.g. a triangle and a square) line up with each
+                       % other and the Footer text lines up with itself. Tex interpreter, so a
+                       % colored glyph is e.g. '\color[rgb]{0.9,0.1,0.9}' + char(9650).
+    FooterFontName = "Times New Roman"
+    FooterFontSize = 10
+    FooterMarkersFontSize = [] % font size of the FooterMarkers glyphs; [] (default) follows
+                               % FooterFontSize. Set it to size the markers independently of the
+                               % Footer text (the marker column widens to fit).
+    FooterFontWeight = "normal"
     Style               % 'modern', 'modern.thin', 'modern.thick', 'ultra', 'ultra.thin', 'ultra.thick'
     ColormapName        % matlab's colormap library: 'jet', 'turbo', 'parula', 'nebula', 'abyss',
                         % 'sky', 'winter', 'cool', etc.
     NumColormapColors   % positive number
     CappedColorBelow = [0.6 0.6 0.6] % color used at/below the capped min limit (see setCappedLimits)
     CappedColorAbove = [0 0 0]       % color used at/above the capped max limit (see setCappedLimits)
-    % ColorbarVisible/TitleVisible/LogoVisible independently hide/show the
-    % bar itself, the title text, and the logo text - each 'on' by default.
+    % ColorbarVisible/TitleVisible/LogoVisible/FooterVisible independently
+    % hide/show the bar itself, the title text, the logo text, and the footer
+    % text - each 'on' by default.
     % None of them discard or rebuild anything: setting one back to 'on'
     % restores that exact element. To hide/show everything at once, set
-    % all three together (see niceColorbar.session()'s hide.all/show.all).
+    % all four together (see niceColorbar.session()'s hide.all/show.all).
     ColorbarVisible = "on"
     TitleVisible = "on"
     LogoVisible = "on"
+    FooterVisible = "on"
     Side = "right" % 'right' (default), 'left', 'top', or 'bottom' - which side of
                    % the plot the colorbar (with its title and logo) is placed on.
                    % For 'top'/'bottom' the colorbar runs horizontally, with the
@@ -108,6 +131,9 @@ classdef niceColorbar < handle
            % tied to the axis ruler and goes invisible along with the
            % colorbar itself, which would make LogoVisible impossible to
            % keep independent of ColorbarVisible)
+    ftb = {} % Footer line text objects (one per line), parented to ax like ylb above;
+             % only ever created on a 2-D axes (see applyProperties)
+    ftm = {} % Footer marker text objects, parallel to ftb ([] where a line has no marker)
     ExpLabelObj % TickLabelsAutoScale's auto "x10^n" annotation, parented to ax
                 % (or a figure-level annotation textbox for a 3-D axes) exactly
                 % like ylb above - a standalone object, deliberately kept
@@ -203,8 +229,8 @@ classdef niceColorbar < handle
       obj.TickLabelsFontName = val;
     end
     function set.TickLabelsFontSize(obj,val)
-      checkAndAssign('TickLabelsFontSize',val,{@mustBeInteger,@mustBeNonnegative}, ...
-        'value must be a nonnegative integer');
+      checkAndAssign('TickLabelsFontSize',val,{@mustBeFontSize}, ...
+        'value must be a nonnegative number (e.g. 14.5)');
       obj.TickLabelsFontSize = val;
     end
     function set.TickLabelsFontWeight(obj,val)
@@ -253,8 +279,8 @@ classdef niceColorbar < handle
       obj.TitleFontName = val;
     end
     function set.TitleFontSize(obj,val)
-      checkAndAssign('TitleFontSize',val,{@mustBeInteger,@mustBeNonnegative}, ...
-        'value must be a nonnegative integer');
+      checkAndAssign('TitleFontSize',val,{@mustBeFontSize}, ...
+        'value must be a nonnegative number (e.g. 14.5)');
       obj.TitleFontSize = val;
     end
     function set.TitleFontWeight(obj,val)
@@ -280,14 +306,51 @@ classdef niceColorbar < handle
       obj.LogoFontName = val;
     end
     function set.LogoFontSize(obj,val)
-      checkAndAssign('LogoFontSize',val,{@mustBeInteger,@mustBeNonnegative}, ...
-        'value must be a nonnegative integer');
+      checkAndAssign('LogoFontSize',val,{@mustBeFontSize}, ...
+        'value must be a nonnegative number (e.g. 14.5)');
       obj.LogoFontSize = val;
     end
     function set.LogoFontWeight(obj,val)
       checkAndAssign('LogoFontWeight',val,{@(v)mustBeMember(v,{'normal','bold'})}, ...
         'value must be ''normal'' or ''bold'' ');
       obj.LogoFontWeight = val;
+    end
+    function set.Footer(obj,val)
+      checkAndAssign('Footer',val,{@mustBeText}, ...
+        'value must be a string array, character vector, or cell array of character vectors');
+      obj.Footer = val;
+    end
+    function set.FooterMarkers(obj,val)
+      checkAndAssign('FooterMarkers',val,{@mustBeText}, ...
+        'value must be a string array, character vector, or cell array of character vectors');
+      obj.FooterMarkers = val;
+    end
+    function set.FooterFontName(obj,val)
+      checkAndAssign('FooterFontName',val,{@mustBeText}, ...
+        'value must be a character vector');
+      obj.FooterFontName = val;
+    end
+    function set.FooterMarkersFontSize(obj,val)
+      if ~isempty(val) % [] means "follow FooterFontSize"
+        checkAndAssign('FooterMarkersFontSize',val,{@mustBeInteger,@mustBePositive}, ...
+          'value must be empty (follow FooterFontSize) or a positive integer');
+      end
+      obj.FooterMarkersFontSize = val;
+    end
+    function set.FooterFontSize(obj,val)
+      checkAndAssign('FooterFontSize',val,{@mustBeFontSize}, ...
+        'value must be a nonnegative number (e.g. 14.5)');
+      obj.FooterFontSize = val;
+    end
+    function set.FooterFontWeight(obj,val)
+      checkAndAssign('FooterFontWeight',val,{@(v)mustBeMember(v,{'normal','bold'})}, ...
+        'value must be ''normal'' or ''bold'' ');
+      obj.FooterFontWeight = val;
+    end
+    function set.FooterVisible(obj,val)
+      checkAndAssign('FooterVisible',val,{@(v)mustBeMember(v,{'on','off'})}, ...
+        'value must be ''on'' or ''off'' ');
+      obj.FooterVisible = val;
     end
     function set.Style(obj,val)
       checkAndAssign('Style',val, ...
@@ -403,6 +466,7 @@ classdef niceColorbar < handle
         delete(obj.ylb);
       end
       obj.ylb = [];
+      obj.deleteFooterObjects();
       if ~isempty(obj.ExpLabelObj) && isvalid(obj.ExpLabelObj)
         delete(obj.ExpLabelObj);
       end
@@ -910,6 +974,20 @@ classdef niceColorbar < handle
             return
           end
           obj.LogoVisible = 'on'; % setter validates and auto-refreshes the live colorbar
+        case 'hide.footer'
+          obj = niceColorbar.currentInstance();
+          if isempty(obj)
+            disp('No niceColorbar is registered on the current figure.');
+            return
+          end
+          obj.FooterVisible = 'off'; % setter validates and auto-refreshes the live colorbar
+        case 'show.footer'
+          obj = niceColorbar.currentInstance();
+          if isempty(obj)
+            disp('No niceColorbar is registered on the current figure.');
+            return
+          end
+          obj.FooterVisible = 'on'; % setter validates and auto-refreshes the live colorbar
         case 'hide.all'
           obj = niceColorbar.currentInstance();
           if isempty(obj)
@@ -920,6 +998,7 @@ classdef niceColorbar < handle
           obj.ColorbarVisible = 'off';
           obj.TitleVisible = 'off';
           obj.LogoVisible = 'off';
+          obj.FooterVisible = 'off';
           obj.SuspendRefresh = false;
           obj.refresh();
         case 'show.all'
@@ -932,6 +1011,7 @@ classdef niceColorbar < handle
           obj.ColorbarVisible = 'on';
           obj.TitleVisible = 'on';
           obj.LogoVisible = 'on';
+          obj.FooterVisible = 'on';
           obj.SuspendRefresh = false;
           obj.refresh();
         case 'side.left'
@@ -1082,7 +1162,8 @@ classdef niceColorbar < handle
       names = {'help','limits','limits.capped','limits.reset','style','colors','colormap', ...
                   'dark','light','cobalt','autoscale.on','autoscale.off','box.on','box.off', ...
                   'hide.colorbar','show.colorbar', ...
-                  'hide.title','show.title','hide.logo','show.logo','hide.all','show.all', ...
+                  'hide.title','show.title','hide.logo','show.logo','hide.footer','show.footer', ...
+                  'hide.all','show.all', ...
                   'side.left','side.right','side.top','side.bottom','save.png','save.tiff', ...
                   'save.pdf','save.fig','exit'};
     end
@@ -1906,6 +1987,38 @@ classdef niceColorbar < handle
         obj.ylb = [];
       end
 
+      %% create / update / remove the footer
+      % Standalone text parented to obj.ax, same construction pattern as the
+      % Logo above, but 2-D axes only: a 3-D axes would need the figure-level
+      % annotation-textbox path the Logo/Title use there, which the footer
+      % deliberately doesn't duplicate - it is simply not drawn on 3-D axes.
+      % One text object per line (plus one per marker), so every line starts
+      % at exactly the same x whatever glyphs it contains, and markers of
+      % different widths can be centered in a shared column - see
+      % layoutFooter. A cleared Footer, or a 3-D axes, removes everything.
+      footerLines = {};
+      footerMarkers = {};
+      if ~use3DOverlay
+        footerLines = textToLineCell(obj.Footer);
+        footerMarkers = textToLineCell(obj.FooterMarkers);
+      end
+      numLines = numel(footerLines);
+      footerMarkers(end+1:numLines) = {''}; % lines without an entry have no marker
+      obj.trimFooterObjects(numLines);
+      for i = 1:numLines
+        obj.ftb{i} = obj.footerTextObject(obj.ftb{i},footerLines{i},obj.FooterFontSize);
+        if isempty(footerMarkers{i})
+          if ~isempty(obj.ftm{i}) && isvalid(obj.ftm{i}); delete(obj.ftm{i}); end
+          obj.ftm{i} = [];
+        else
+          markerFontSize = obj.FooterMarkersFontSize;
+          if isempty(markerFontSize)
+            markerFontSize = obj.FooterFontSize;
+          end
+          obj.ftm{i} = obj.footerTextObject(obj.ftm{i},footerMarkers{i},markerFontSize);
+        end
+      end
+
       %% create / update / remove the TickLabelsAutoScale "x10^n" annotation
       % Standalone object, same construction pattern as the Logo (obj.ylb)
       % above - deliberately NOT one of TitleLineObjs, so it never consumes
@@ -2016,6 +2129,12 @@ classdef niceColorbar < handle
       end
       if ~isempty(obj.ylb) && isvalid(obj.ylb)
         obj.ylb.Visible = obj.LogoVisible;
+      end
+      for i = 1:numel(obj.ftb)
+        obj.ftb{i}.Visible = obj.FooterVisible;
+        if ~isempty(obj.ftm{i})
+          obj.ftm{i}.Visible = obj.FooterVisible;
+        end
       end
       if ~isempty(obj.ExpLabelObj) && isvalid(obj.ExpLabelObj)
         % the auto exponent annotation describes the colorbar's own tick
@@ -2736,6 +2855,16 @@ classdef niceColorbar < handle
           obj.ylb.Position(1) = leftX;
           obj.ylb.Position(2) = vCenterAx;
         end
+        % Footer: below the Logo at the bar's left end (block's right edge at
+        % the Logo's), or just below the bar itself when there is no visible Logo
+        if ~isempty(obj.ftb)
+          if ~isempty(obj.ylb) && isvalid(obj.ylb) && obj.LogoVisible == "on"
+            footerTop = obj.ylb.Extent(2) - 6; % Extent(2) is the Logo's rendered bottom edge
+          else
+            footerTop = obj.clb.Position(2) - axPos(2) - 6;
+          end
+          obj.layoutFooter(leftX,footerTop,"right");
+        end
         return;
       end
       % calculate an absolute pixel height above the colorbar top edge
@@ -2915,6 +3044,112 @@ classdef niceColorbar < handle
         obj.ylb.Position(2) = obj.clb.Position(2) - 18 - axPos(2);
         obj.ylb.HorizontalAlignment = titleAlign;
         obj.ylb.VerticalAlignment = 'top';
+      end
+
+      % FOOTER: directly below the Logo, or below the colorbar when there is
+      % no visible Logo - same outward-facing anchor/alignment as the Logo.
+      % Extent(2) is the Logo's rendered bottom edge (its Position is its top
+      % edge, VerticalAlignment 'top'), so the footer follows however many
+      % lines/what font size the Logo has.
+      if ~isempty(obj.ftb)
+        if ~isempty(obj.ylb) && isvalid(obj.ylb) && obj.LogoVisible == "on"
+          footerTop = obj.ylb.Extent(2) - 10;
+        else
+          footerTop = obj.clb.Position(2) - 18 - axPos(2);
+        end
+        obj.layoutFooter(obj.clb.Position(1) + titleX - axPos(1),footerTop,titleAlign);
+      end
+    end
+
+    function h = footerTextObject(obj,h,str,fontSize)
+      % Creates (when H is empty/invalid) or updates one Footer/marker text
+      % object: pixel-positioned overlay parented to obj.ax, never part of
+      % the data limits (same construction as the Logo), tex interpreter so
+      % inline '\color[rgb]{...}' tags work, theme-following base color.
+      if isempty(h) || ~isvalid(h)
+        h = text(obj.ax,0,0,'','Units','pixels','Tag',obj.InternalObjTag);
+        h.XLimInclude = 'off';
+        h.YLimInclude = 'off';
+        h.ZLimInclude = 'off';
+      end
+      h.Interpreter = 'tex';
+      h.String = str;
+      h.FontName = obj.FooterFontName;
+      h.FontSize = fontSize;
+      h.FontWeight = obj.FooterFontWeight;
+      h.Color = obj.ThemeFontColor; % an inline color tag still overrides from that point on
+    end
+
+    function trimFooterObjects(obj,numLines)
+      % Deletes Footer/marker objects beyond line NUMLINES and pads both
+      % cell arrays with [] up to NUMLINES entries, so ftb{i}/ftm{i} can
+      % be indexed for every line. NUMLINES = 0 removes everything.
+      for i = numLines+1:numel(obj.ftb)
+        if ~isempty(obj.ftb{i}) && isvalid(obj.ftb{i}); delete(obj.ftb{i}); end
+        if ~isempty(obj.ftm{i}) && isvalid(obj.ftm{i}); delete(obj.ftm{i}); end
+      end
+      obj.ftb = obj.ftb(1:min(end,numLines));
+      obj.ftm = obj.ftm(1:min(end,numLines));
+      obj.ftb(end+1:numLines) = {[]};
+      obj.ftm(end+1:numLines) = {[]};
+    end
+
+    function deleteFooterObjects(obj)
+      obj.trimFooterObjects(0);
+    end
+
+    function layoutFooter(obj,anchorX,topY,alignment)
+      % Places the Footer block (markers column + text lines) in obj.ax's
+      % pixel frame. ALIGNMENT 'left' anchors the block's left edge at
+      % ANCHORX, 'right' its right edge; TOPY is the block's top edge. Every
+      % text line starts at the same x (right of a shared marker column) and
+      % each marker is centered in that column, so lines and markers align
+      % exactly regardless of their glyph widths; each marker shares its
+      % line's vertical center.
+      if isempty(obj.ftb)
+        return
+      end
+      gapPixels = 5;     % between the marker column and the text
+      lineGapPixels = 3; % between consecutive lines
+      markerColW = 0;
+      textW = 0;
+      for i = 1:numel(obj.ftb)
+        textW = max(textW,obj.ftb{i}.Extent(3));
+        if ~isempty(obj.ftm{i})
+          markerColW = max(markerColW,obj.ftm{i}.Extent(3));
+        end
+      end
+      if markerColW > 0
+        textStartOffset = markerColW + gapPixels;
+      else
+        textStartOffset = 0;
+      end
+      blockW = textStartOffset + textW;
+      if alignment == "right"
+        blockLeft = anchorX - blockW;
+      else
+        blockLeft = anchorX;
+      end
+      currentTop = topY;
+      for i = 1:numel(obj.ftb)
+        lineH = obj.ftb{i}.Extent(4);
+        if ~isempty(obj.ftm{i})
+          lineH = max(lineH,obj.ftm{i}.Extent(4));
+        end
+        yMid = currentTop - lineH/2;
+        obj.ftb{i}.Units = 'pixels';
+        obj.ftb{i}.HorizontalAlignment = 'left';
+        obj.ftb{i}.VerticalAlignment = 'middle';
+        obj.ftb{i}.Position(1) = blockLeft + textStartOffset;
+        obj.ftb{i}.Position(2) = yMid;
+        if ~isempty(obj.ftm{i})
+          obj.ftm{i}.Units = 'pixels';
+          obj.ftm{i}.HorizontalAlignment = 'center';
+          obj.ftm{i}.VerticalAlignment = 'middle';
+          obj.ftm{i}.Position(1) = blockLeft + markerColW/2;
+          obj.ftm{i}.Position(2) = yMid;
+        end
+        currentTop = currentTop - lineH - lineGapPixels;
       end
     end
 
@@ -3110,6 +3345,20 @@ end
 % consistency.
 % ==========================================================================
 
+function lines = textToLineCell(val)
+  % Normalizes a Footer/FooterMarkers value (char vector - or char matrix,
+  % one row per line - string array, or cell array of text) to a column
+  % cell array of char vectors, one per line. An empty value gives {}.
+  if isempty(val)
+    lines = {};
+  elseif ischar(val)
+    lines = cellstr(val); % a char vector is ONE line; a char matrix is one line per row
+  else
+    lines = cellfun(@char,cellstr(val(:)),'UniformOutput',false);
+  end
+  lines = lines(:);
+end
+
 function val = readNumberPrompt(promptTxt)
   % Reads a numeric value for niceColorbar.session()'s prompts as raw text
   % ('s' flag) and converts it with str2double, rather than letting input()
@@ -3218,6 +3467,12 @@ function checkAndAssign(propName,val,validators,errMsg)
     ME = MException(sprintf('niceColorbar:set%s:valueError',propName),errMsg);
     throw(ME);
   end
+end
+
+function mustBeFontSize(val)
+  % A font size in points: a finite, nonnegative, real numeric scalar (not
+  % necessarily an integer, e.g. 14.5).
+  validateattributes(val,{'numeric'},{'scalar','real','finite','nonnegative'});
 end
 
 function mustBeColorSpec(val)

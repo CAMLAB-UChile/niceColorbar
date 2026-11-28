@@ -33,6 +33,8 @@ Light mode niceColorbar samples.
   `TitleColor`.
 - A corner `Logo` with independent per-segment coloring via inline
   `\color[rgb]{...}` tags.
+- A `Footer` of free text lines below the Logo (or the colorbar), with optional
+  per-line colored markers (`FooterMarkers`) that line up in a shared column.
 - Light/dark/cobalt theme awareness (`ThemeMode`): an `'auto'` mode that
   follows MATLAB's current light/dark theme, plus explicit `'light'`,
   `'dark'`, and `'cobalt'` overrides, kept in sync across every instance on a
@@ -47,8 +49,8 @@ Light mode niceColorbar samples.
   with configurable `CappedColorBelow`/`CappedColorAbove`.
 - Auto-scaled tick labels with a common `×10ⁿ` exponent annotation
   (`TickLabelsAutoScale`), for data whose limits sit far from order-1.
-- Independent visibility toggles for the bar, title, and logo
-  (`ColorbarVisible`/`TitleVisible`/`LogoVisible`).
+- Independent visibility toggles for the bar, title, logo, and footer
+  (`ColorbarVisible`/`TitleVisible`/`LogoVisible`/`FooterVisible`).
 - One-line PNG/TIFF/PDF/FIG figure export (`saveAsPNG`/`saveAsTIFF`/`saveAsPDF`/`saveAsFIG`),
   with configurable export resolution (`ExportResolution`) and PDF render
   mode (`PdfRender`).
@@ -124,6 +126,16 @@ nc.saveAsFIG();                                         % save as MATLAB figure
 ```
 
 ![niceColorbar quick start step 3](images/quickStart2.png)
+
+A `Footer` adds free text lines (with optional colored per-line markers) below
+the Logo, or below the colorbar when there is no Logo:
+
+```matlab
+nc.Footer = {'max +6.15e-02','min +0.00e+00'};          % two footer lines
+nc.FooterMarkers = {['\color{magenta}',char(9650)],...  % one marker per line
+                    ['\color{magenta}',char(9632)]};
+nc.FooterFontSize = 10.5;                               % fractional sizes are allowed
+```
 
 See `examples.m` for a multi-figure walkthrough (styles, LaTeX titles, logos,
 per-line title colors, theme overrides) and `doc/GettingStarted.m` for a
@@ -210,7 +222,8 @@ at any time to reprint the command list; `exit` ends the session.
 | `hide.colorbar` / `show.colorbar` | Toggles `ColorbarVisible`. |
 | `hide.title` / `show.title` | Toggles `TitleVisible`. |
 | `hide.logo` / `show.logo` | Toggles `LogoVisible`. |
-| `hide.all` / `show.all` | Toggles the bar, title, and logo together in one refresh. |
+| `hide.footer` / `show.footer` | Toggles `FooterVisible`. |
+| `hide.all` / `show.all` | Toggles the bar, title, logo, and footer together in one refresh. |
 | `side.left` / `side.right` / `side.top` / `side.bottom` | Assigns `Side`. |
 | `save.png` / `save.tiff` / `save.pdf` / `save.fig` | Opens a save dialog (`uiputfile`) and exports via `saveAsPNG`/`saveAsTIFF`/`saveAsPDF`/`saveAsFIG`. |
 | `exit` | Ends the session. |
@@ -325,7 +338,7 @@ These three cases are locked in by regression tests in `niceColorbarTest.m`.
 | `saveAsTIFF(folder, fileName)` | Like `saveAsPNG`, but exports a TIFF at `ExportResolution` DPI. |
 | `saveAsPDF(folder, fileName)` | Like `saveAsPNG`, but exports a PDF via `exportgraphics`, rasterized or vector depending on `PdfRender`. |
 | `saveAsFIG(folder, fileName)` | Like `saveAsPNG`, but saves an editable MATLAB `.fig` file via `savefig`, re-openable with the colorbar and its styling intact. |
-| `session()` *(static)* | Interactive console loop for adjusting the colorbar under keyboard focus (`limits`, `limits.capped`, `limits.reset`, `style`, `colors`, `colormap`, `dark`, `light`, `cobalt`, `autoscale.on`, `autoscale.off`, `box.on`, `box.off`, `hide.colorbar`, `show.colorbar`, `hide.title`, `show.title`, `hide.logo`, `show.logo`, `hide.all`, `show.all`, `side.left`, `side.right`, `side.top`, `side.bottom`, `save.png`, `save.tiff`, `save.pdf`, `save.fig`, `exit`). |
+| `session()` *(static)* | Interactive console loop for adjusting the colorbar under keyboard focus (`limits`, `limits.capped`, `limits.reset`, `style`, `colors`, `colormap`, `dark`, `light`, `cobalt`, `autoscale.on`, `autoscale.off`, `box.on`, `box.off`, `hide.colorbar`, `show.colorbar`, `hide.title`, `show.title`, `hide.logo`, `show.logo`, `hide.footer`, `show.footer`, `hide.all`, `show.all`, `side.left`, `side.right`, `side.top`, `side.bottom`, `save.png`, `save.tiff`, `save.pdf`, `save.fig`, `exit`). |
 
 ## Properties
 
@@ -338,15 +351,21 @@ auto-refreshes in place, no rebuild call required.
 | `Title` | `nc.Title = {'$u_{1,h}$'};` |
 | `TitleInterpreter` | `nc.TitleInterpreter = "tex";` |
 | `TitleFontName` | `nc.TitleFontName = "Arial";` |
-| `TitleFontSize` | `nc.TitleFontSize = 20;` |
+| `TitleFontSize` | `nc.TitleFontSize = 20;` (fractions allowed, e.g. `14.5`) |
 | `TitleFontWeight` | `nc.TitleFontWeight = "normal";` |
 | `TitleColor` | `nc.TitleColor = "red";` |
 | `Logo` | `nc.Logo = 'My Logo';` |
 | `LogoFontName` | `nc.LogoFontName = "Arial";` |
-| `LogoFontSize` | `nc.LogoFontSize = 14;` |
+| `LogoFontSize` | `nc.LogoFontSize = 14;` (fractions allowed) |
 | `LogoFontWeight` | `nc.LogoFontWeight = "bold";` |
+| `Footer` | `nc.Footer = {'max +6.15e-02','min +0.00e+00'};` |
+| `FooterMarkers` | `nc.FooterMarkers = {['\color{magenta}',char(9650)],['\color{magenta}',char(9632)]};` |
+| `FooterMarkersFontSize` | `nc.FooterMarkersFontSize = 14;` (`[]` follows `FooterFontSize`) |
+| `FooterFontName` | `nc.FooterFontName = "Arial";` |
+| `FooterFontSize` | `nc.FooterFontSize = 10;` (fractions allowed) |
+| `FooterFontWeight` | `nc.FooterFontWeight = "bold";` |
 | `TickLabelsFontName` | `nc.TickLabelsFontName = "Arial";` |
-| `TickLabelsFontSize` | `nc.TickLabelsFontSize = 12;` |
+| `TickLabelsFontSize` | `nc.TickLabelsFontSize = 12;` (fractions allowed) |
 | `TickLabelsFontWeight` | `nc.TickLabelsFontWeight = "bold";` |
 | `TickLabelsFormat` | `nc.TickLabelsFormat = '%.2f';` |
 | `TickLabelsAutoScale` | `nc.TickLabelsAutoScale = true;` |
@@ -361,17 +380,29 @@ auto-refreshes in place, no rebuild call required.
 | `ColorbarVisible` | `nc.ColorbarVisible = "off";` |
 | `TitleVisible` | `nc.TitleVisible = "off";` |
 | `LogoVisible` | `nc.LogoVisible = "off";` |
+| `FooterVisible` | `nc.FooterVisible = "off";` |
 | `Side` | `nc.Side = "top";` |
 | `PdfRender` | `nc.PdfRender = "vector";` |
 | `ExportResolution` | `nc.ExportResolution = 600;` |
 | `Box` | `nc.Box = "off";` |
 
+`Footer` is free text (one or more lines) placed directly below the Logo, or
+below the colorbar itself while there is no Logo or `LogoVisible` is `'off'`.
+Every line is its own text object starting at the same x, so lines align
+exactly; the optional `FooterMarkers` (one marker text per line, e.g. a colored
+triangle/square glyph) are centered in a column to the left of the text, so
+markers of different widths line up with each other too.
+It is rendered with the tex interpreter, so inline `\color[rgb]{r,g,b}` tags
+work exactly as in `Logo` (the base color follows the theme), and it is not
+drawn on a 3-D axes. For `'top'`/`'bottom'` it sits below the Logo at the
+bar's left end.
+
 `ThemeMode` takes `'auto'` (default, follows MATLAB's current light/dark
 theme), `'light'`, `'dark'`, or `'cobalt'` (a second, explicit-only dark
 theme with no `'auto'` detection of its own). `ColorbarVisible`/
-`TitleVisible`/`LogoVisible` each take `'on'`/`'off'` and independently
-hide/show the bar, title, or logo in place, without discarding or rebuilding
-anything; set all three to hide/show everything at once. `Side` takes
+`TitleVisible`/`LogoVisible`/`FooterVisible` each take `'on'`/`'off'` and independently
+hide/show the bar, title, logo, or footer in place, without discarding or rebuilding
+anything; set them all to hide/show everything at once. `Side` takes
 `'right'` (default), `'left'`, `'top'`, or `'bottom'` — which side of the
 plot the colorbar, title, and logo are placed on; for `'top'`/`'bottom'` the
 colorbar runs horizontally with the Title to its left and the Logo to its
@@ -441,7 +472,7 @@ niceColorbar is free to use. If it contributes to a plot or figure that
 appears in a publication, report, thesis, or other professional work, please
 cite it:
 
-> Ortiz-Bernardin, A. (2026). *niceColorbar* (Version 1.2.3) [MATLAB
+> Ortiz-Bernardin, A. (2026). *niceColorbar* (Version 1.3.0) [MATLAB
 > toolbox]. https://github.com/CAMLAB-UChile/niceColorbar
 
 A [`CITATION.cff`](CITATION.cff) file is also included, which GitHub uses to

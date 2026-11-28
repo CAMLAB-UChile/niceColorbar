@@ -34,22 +34,33 @@ nc.resetLimits();
 % |CappedColorAbove| instead of stretching the gradient over them.
 nc.setCappedLimits([-4 4]);
 
+%% Footer text
+% |Footer| places free text lines below the logo (or below the colorbar
+% when there is no logo). |FooterMarkers| adds an optional per-line marker,
+% such as a colored glyph, centered in a shared column so markers of
+% different shapes line up.
+nc.Footer = {'max +6.15e-02','min +0.00e+00'};
+nc.FooterMarkers = {['\color{magenta}',char(9650)],['\color{magenta}',char(9632)]};
+nc.FooterFontSize = 10.5;
+
 %% Hiding pieces of a colorbar
-% |ColorbarVisible|/|TitleVisible|/|LogoVisible| each independently
-% hide/show just the bar, the title, or the logo, in place - the object,
+% |ColorbarVisible|/|TitleVisible|/|LogoVisible|/|FooterVisible| each
+% independently hide/show just the bar, the title, the logo, or the footer, in place - the object,
 % its build state, and every other property are untouched, so setting one
 % back to |"on"| restores that exact element.
 nc.TitleVisible = "off";
 nc.TitleVisible = "on";
 %%
-% Setting all three together hides the colorbar entirely, e.g. for a clean
+% Setting all four together hides the colorbar entirely, e.g. for a clean
 % screenshot of just the plot:
 nc.ColorbarVisible = "off";
 nc.TitleVisible = "off";
 nc.LogoVisible = "off";
+nc.FooterVisible = "off";
 nc.ColorbarVisible = "on";
 nc.TitleVisible = "on";
 nc.LogoVisible = "on";
+nc.FooterVisible = "on";
 
 %% Side: right or left of the plot
 % The colorbar (with its title and logo) defaults to the right of the

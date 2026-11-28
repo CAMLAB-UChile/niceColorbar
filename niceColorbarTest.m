@@ -4,6 +4,14 @@ classdef niceColorbarTest < matlab.unittest.TestCase
   % registers it for teardown, so tests never leave figures on screen or
   % leak state between each other.
 
+  methods (Static, Access = private)
+    function assignProperty(obj,name,value)
+      % set() isn't available on a handle object, and an anonymous function
+      % can't hold an assignment, so verifyError needs this.
+      obj.(name) = value;
+    end
+  end
+
   methods (Access = private)
     function [fig, ax] = createFigureWithAxes(testCase)
       fig = figure('Visible', 'off');
@@ -591,6 +599,180 @@ classdef niceColorbarTest < matlab.unittest.TestCase
       logoObj = findobj(ax, 'Type', 'text');
       testCase.verifyEqual(logoObj.Visible, matlab.lang.OnOffSwitchState.off);
       testCase.verifyEqual(clbObj.Visible, matlab.lang.OnOffSwitchState.on);
+    end
+
+    %% footer text (below the Logo, or below the colorbar when there is none)
+    function testFooterIsCreatedUpdatedAndRemoved(testCase)
+      [~, ax] = testCase.createFigureWithAxes();
+      axes(ax);
+      nc = niceColorbar();
+      nc.colorbar();
+      testCase.verifyEmpty(nc.Footer);
+      nc.Footer = {'max +6.15e-02','min +0.00e+00'};
+      maxObj = findobj(ax, 'Type', 'text', 'String', 'max +6.15e-02');
+      minObj = findobj(ax, 'Type', 'text', 'String', 'min +0.00e+00');
+      testCase.verifyNumElements(maxObj, 1); % one text object per line
+      testCase.verifyNumElements(minObj, 1);
+      testCase.verifyEqual(maxObj.Interpreter, 'tex');
+      testCase.verifyEqual(maxObj.Position(1), minObj.Position(1), AbsTol=1e-9); % same start x
+      testCase.verifyGreaterThan(maxObj.Position(2), minObj.Position(2));        % stacked top-down
+      nc.Footer = {'only one line'};
+      testCase.verifyFalse(isvalid(minObj)); % the extra line's object is removed
+      nc.Footer = {};
+      testCase.verifyEmpty(findobj(ax, 'Type', 'text', 'String', 'only one line'));
+    end
+
+    function testFooterMarkersAreCenteredInOneColumn(testCase)
+      [~, ax] = testCase.createFigureWithAxes();
+      axes(ax);
+      nc = niceColorbar();
+      nc.colorbar();
+      nc.Footer = {'first','second','third'};
+      % markers of very different widths, and no marker at all on the 3rd line
+      nc.FooterMarkers = {'I','WWWWWW'};
+      markerNarrow = findobj(ax, 'Type', 'text', 'String', 'I');
+      markerWide = findobj(ax, 'Type', 'text', 'String', 'WWWWWW');
+      lineObjs = [findobj(ax,'Type','text','String','first'), findobj(ax,'Type','text','String','second'), ...
+        findobj(ax,'Type','text','String','third')];
+      testCase.verifyEqual(markerNarrow.Position(1), markerWide.Position(1), AbsTol=1e-9); % same center
+      testCase.verifyEqual(markerNarrow.HorizontalAlignment, 'center');
+      testCase.verifyEqual(markerNarrow.Position(2), lineObjs(1).Position(2), AbsTol=1e-9); % same line
+      testCase.verifyEqual(markerWide.Position(2), lineObjs(2).Position(2), AbsTol=1e-9);
+      % every line, with or without a marker, starts at one x - right of the widest marker
+      xStart = arrayfun(@(t) t.Position(1), lineObjs);
+      testCase.verifyEqual(xStart, repmat(xStart(1), 1, 3), AbsTol=1e-9);
+      testCase.verifyGreaterThan(xStart(1), markerWide.Extent(1) + markerWide.Extent(3) - 1e-9);
+      % clearing the markers removes only the marker objects
+      nc.FooterMarkers = {};
+      testCase.verifyEmpty(findobj(ax, 'Type', 'text', 'String', 'WWWWWW'));
+      testCase.verifyNumElements(findobj(ax, 'Type', 'text', 'String', 'first'), 1);
+    end
+
+    function testFooterMarkersFontSizeIsIndependentOfTheText(testCase)
+      [~, ax] = testCase.createFigureWithAxes();
+      axes(ax);
+      nc = niceColorbar();
+      nc.colorbar();
+      nc.Footer = {'first','second'};
+      nc.FooterMarkers = {'A','B'};
+      testCase.verifyEmpty(nc.FooterMarkersFontSize); % default: follows FooterFontSize
+      markerObj = findobj(ax, 'Type', 'text', 'String', 'A');
+      lineObj = findobj(ax, 'Type', 'text', 'String', 'first');
+      testCase.verifyEqual(markerObj.FontSize, nc.FooterFontSize);
+      nc.FooterMarkersFontSize = 20;
+      testCase.verifyEqual(markerObj.FontSize, 20);
+      testCase.verifyEqual(lineObj.FontSize, nc.FooterFontSize); % the text is untouched
+      nc.FooterFontSize = 14;
+      testCase.verifyEqual(lineObj.FontSize, 14);
+      testCase.verifyEqual(markerObj.FontSize, 20); % ... and the markers keep their own size
+      nc.FooterMarkersFontSize = []; % back to following the text
+      testCase.verifyEqual(markerObj.FontSize, 14);
+      testCase.verifyError(@() niceColorbarTest.assignProperty(nc,'FooterMarkersFontSize',0), ?MException);
+      testCase.verifyError(@() niceColorbarTest.assignProperty(nc,'FooterMarkersFontSize',2.5), ?MException);
+    end
+
+    function testFooterVisibleOffHidesOnlyTheFooter(testCase)
+      [fig, ax] = testCase.createFigureWithAxes();
+      axes(ax);
+      nc = niceColorbar();
+      nc.colorbar();
+      nc.Logo = 'Logo';
+      nc.Footer = 'Footer';
+      nc.FooterVisible = 'off';
+      footerObj = findobj(ax, 'Type', 'text', 'String', 'Footer');
+      logoObj = findobj(ax, 'Type', 'text', 'String', 'Logo');
+      clbObj = findobj(fig, 'Type', 'colorbar');
+      testCase.verifyEqual(footerObj.Visible, matlab.lang.OnOffSwitchState.off);
+      testCase.verifyEqual(logoObj.Visible, matlab.lang.OnOffSwitchState.on);
+      testCase.verifyEqual(clbObj.Visible, matlab.lang.OnOffSwitchState.on);
+      nc.FooterVisible = 'on';
+      testCase.verifyEqual(footerObj.Visible, matlab.lang.OnOffSwitchState.on);
+    end
+
+    function testFooterSitsBelowTheLogo(testCase)
+      [~, ax] = testCase.createFigureWithAxes();
+      axes(ax);
+      nc = niceColorbar();
+      nc.colorbar();
+      nc.Logo = {'LOGO','SECOND LINE'};
+      nc.Footer = {'max','min'};
+      logoObj = findobj(ax, 'Type', 'text', 'String', {'LOGO';'SECOND LINE'});
+      lineObjs = [findobj(ax, 'Type', 'text', 'String', 'max'), findobj(ax, 'Type', 'text', 'String', 'min')];
+      for lineObj = lineObjs
+        testCase.verifyLessThan(lineObj.Extent(2) + lineObj.Extent(4), logoObj.Extent(2)); % entirely below
+      end
+      % a taller Logo pushes the footer further down with it
+      nc.LogoFontSize = 30;
+      for lineObj = lineObjs
+        testCase.verifyLessThan(lineObj.Extent(2) + lineObj.Extent(4), logoObj.Extent(2));
+      end
+    end
+
+    function testFooterMovesUpWhenLogoIsHiddenOrAbsent(testCase)
+      [~, ax] = testCase.createFigureWithAxes();
+      axes(ax);
+      nc = niceColorbar();
+      nc.colorbar();
+      nc.Logo = 'LOGO';
+      nc.Footer = 'Footer';
+      footerObj = findobj(ax, 'Type', 'text', 'String', 'Footer');
+      withLogoY = footerObj.Position(2);
+      nc.LogoVisible = 'off';
+      testCase.verifyGreaterThan(footerObj.Position(2), withLogoY); % now right below the colorbar
+      nc.LogoVisible = 'on';
+      testCase.verifyEqual(footerObj.Position(2), withLogoY, AbsTol=1e-6);
+      nc.Logo = {}; % no Logo at all behaves like a hidden one
+      footerObj = findobj(ax, 'Type', 'text', 'String', 'Footer');
+      testCase.verifyGreaterThan(footerObj.Position(2), withLogoY);
+    end
+
+    function testFooterNotDrawnOnThreeDAxes(testCase)
+      fig = figure('Visible', 'off');
+      testCase.addTeardown(@() close(fig, 'force'));
+      ax = axes(fig);
+      surf(ax, peaks(20));
+      axes(ax);
+      nc = niceColorbar();
+      nc.colorbar();
+      nc.Footer = 'Footer';
+      testCase.verifyEmpty(findobj(fig, 'String', 'Footer'));
+    end
+
+    function testFooterPropertiesRejectInvalidValues(testCase)
+      nc = niceColorbar();
+      testCase.verifyError(@() niceColorbarTest.assignProperty(nc,'Footer',5), ?MException);
+      testCase.verifyError(@() niceColorbarTest.assignProperty(nc,'FooterVisible','maybe'), ?MException);
+      testCase.verifyError(@() niceColorbarTest.assignProperty(nc,'FooterFontSize',-1), ?MException);
+    end
+
+    function testFontSizesAcceptNonIntegerValues(testCase)
+      nc = niceColorbar();
+      for name = ["TickLabelsFontSize","TitleFontSize","LogoFontSize","FooterFontSize"]
+        nc.(name) = 14.5;
+        testCase.verifyEqual(nc.(name), 14.5, name);
+        for bad = {-1, [10 12], NaN, Inf, 'a', 1+2i}
+          testCase.verifyError(@() niceColorbarTest.assignProperty(nc,char(name),bad{1}), ?MException, name);
+        end
+      end
+    end
+
+    function testFontSizesWithFractionReachTheGraphics(testCase)
+      fig = figure('Visible','off');
+      testCase.addTeardown(@() close(fig,'force'));
+      nc = niceColorbar();
+      nc.Title = 'T'; nc.Logo = 'L';
+      nc.colorbar();
+      nc.TickLabelsFontSize = 11.5;
+      nc.TitleFontSize = 17.5;
+      nc.LogoFontSize = 13.5;
+      testCase.verifyEqual(findobj(fig,'Type','colorbar').FontSize, 11.5);
+      testCase.verifyEqual(findobj(fig,'String','T').FontSize, 17.5);
+      testCase.verifyEqual(findobj(fig,'String','L').FontSize, 13.5);
+    end
+
+    function testFooterSessionCommandsAreListed(testCase)
+      names = niceColorbar.sessionCommandNames();
+      testCase.verifyTrue(all(ismember({'hide.footer','show.footer'}, names)));
     end
 
     function testHidingAllThreeHidesEverything(testCase)
